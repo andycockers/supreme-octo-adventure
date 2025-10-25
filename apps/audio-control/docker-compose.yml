@@ -1,0 +1,51 @@
+services:
+  tidal-connect:
+    image: edgecrush3r/tidal-connect:latest
+    container_name: tidal-connect
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    environment:
+      - DEVICE_NAME=JustBoomAmp
+      - MODEL_NAME=JustBoom Amp
+      - "PLAYBACK_DEVICE=snd_rpi_justboom_dac: JustBoom DAC HiFi pcm512x-hifi-0 (hw:3,0)"
+      - ENABLE_MQA_PASSTHROUGH=false
+      - CODEC_MPEGH=true
+      - CODEC_MQA=false
+      - LOG_LEVEL=3
+      - ENABLE_WEBSOCKET_LOG=0
+      - TC_CERTIFICATE_PATH=/app/ifi-tidal-release/id_certificate/IfiAudio_ZenStream.dat
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+      - /var/run/avahi-daemon/socket:/var/run/avahi-daemon/socket
+      - ./tidal-connect/entrypoint.sh:/app/entrypoint.sh
+    devices:
+      - /dev/snd:/dev/snd
+    entrypoint: ["/bin/bash", "/app/entrypoint.sh"]
+
+  audio-control:
+    build: ./audio-control
+    container_name: audio-control
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /var/run/dbus:/var/run/dbus
+    devices:
+      - /dev/snd:/dev/snd
+    environment:
+      - ALSA_CARD=3
+      - ALSA_DEVICE=0
+    ports:
+      - "3000:3000"
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./html:/usr/share/nginx/html
+    depends_on:
+      - audio-control
